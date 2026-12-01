@@ -1,18 +1,28 @@
 import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { RouterProvider } from 'react-router';
 import { createTestRouter } from '../app/router';
 import { theme } from '../app/theme';
+import { createQueryClient } from '../lib/query-client';
 
 /** Render the app's routes at a path, with the same providers as production. */
 export function renderRoute(path = '/') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false, refetchOnWindowFocus: false } });
+  const router = createTestRouter(path);
+  const utils = render(
     <MantineProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={createTestRouter(path)} />
+        <RouterProvider router={router} />
       </QueryClientProvider>
     </MantineProvider>,
   );
+  return { ...utils, router };
+}
+
+/** Render a component with Mantine only. */
+export function renderWithTheme(ui: ReactNode) {
+  return render(<MantineProvider theme={theme}>{ui}</MantineProvider>);
 }

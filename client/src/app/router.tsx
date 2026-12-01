@@ -1,10 +1,65 @@
-import { createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router';
-import { HomePage } from '../pages/HomePage';
+import { createBrowserRouter, createMemoryRouter, Navigate, type RouteObject } from 'react-router';
+import { LoginPage, RegisterPage } from '../features/auth/AuthPages';
+import { RedirectIfSignedIn, RequireAuth } from '../features/auth/guards';
+import { FormsListPage } from '../features/forms/FormsListPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { AppLayout } from './AppLayout';
+
+// Bigger pages are loaded on first visit, keeping the first download small.
+const fillForm = async () => ({
+  Component: (await import('../features/fill/FillFormPage')).FillFormPage,
+});
+const submissionsList = async () => ({
+  Component: (await import('../features/submissions/SubmissionsPages')).SubmissionsListPage,
+});
+const submission = async () => ({
+  Component: (await import('../features/submissions/SubmissionsPages')).SubmissionPage,
+});
+const adminHome = async () => {
+  const { AdminHomePage } = await import('../pages/AdminHomePage');
+  return {
+    Component: () => (
+      <RequireAuth role="admin">
+        <AdminHomePage />
+      </RequireAuth>
+    ),
+  };
+};
 
 export const routes: RouteObject[] = [
-  { path: '/', element: <HomePage /> },
-  { path: '*', element: <NotFoundPage /> },
+  {
+    path: '/login',
+    element: (
+      <RedirectIfSignedIn>
+        <LoginPage />
+      </RedirectIfSignedIn>
+    ),
+  },
+  {
+    path: '/register',
+    element: (
+      <RedirectIfSignedIn>
+        <RegisterPage />
+      </RedirectIfSignedIn>
+    ),
+  },
+  {
+    path: '/',
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
+    children: [
+      { index: true, element: <Navigate to="/forms" replace /> },
+      { path: 'forms', element: <FormsListPage /> },
+      { path: 'forms/:formId', lazy: fillForm },
+      { path: 'submissions', lazy: submissionsList },
+      { path: 'submissions/:submissionId', lazy: submission },
+      { path: 'admin', lazy: adminHome },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
 ];
 
 export function createAppRouter() {
