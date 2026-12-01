@@ -1,6 +1,6 @@
 # Design
 
-> **Status: draft.** The shared core (schema, validation and draft migration) is implemented and tested in `shared/`. The storage and API parts below describe the agreed design; they are built in the next phases and this document is updated as they land.
+> **Status: draft.** Implemented so far: the shared core (schema, validation, draft migration) in `shared/`, and the database models plus authentication in `server/`. The form, draft and submission APIs described below are built in the next phases; this document is updated as they land.
 
 ## 1. The one rule everything follows
 
@@ -29,10 +29,10 @@ users          1 ─── * uploads                             (referenced fro
 ```
 
 - **forms**: title, description, `latestPublishedVersionId`, `latestVersionNumber`.
-- **formVersions**: `formId`, `status` (`draft` | `published`), `versionNumber`, and the full `schema` (steps → sections → fields) embedded in one document. A form is always read and written as a whole, so embedding is simpler and faster than spreading it across collections. Published versions are **never updated**; the service layer has no update path for them and a Mongoose hook rejects any attempt. A partial unique index allows only one `draft` per form.
+- **formVersions**: `formId`, `status` (`draft` | `published`), `versionNumber`, and the full form tree (steps → sections → fields) embedded in one document as `definition` (`schema` is reserved by Mongoose). A form is always read and written as a whole, so embedding is simpler and faster than spreading it across collections. Published versions are **never updated**: Mongoose query middleware narrows every update or delete so it cannot match a published version, and re-saving a loaded published document throws. Partial unique indexes allow only one `draft` per form and each version number only once.
 - **Admin editing**: the admin edits the single `draft` version (saved as a whole tree, with a `revision` number for optimistic locking so two admins cannot silently overwrite each other). **Publishing** validates the draft strictly, then copies its schema into a new `published` version `N+1` and points the form at it, in one transaction. Users only ever see published versions.
 - **drafts** (the user's in-progress answers): `versionId` it was last saved against, `answers`, `retiredAnswers`, `notices`, current step, `revision`.
-- **submissions**: `versionId`, `versionNumber`, `answers`, `submittedAt`. There is no update or delete endpoint. To display a submission we load its exact version and render it read-only with that version's labels and options.
+- **submissions**: `versionId`, `versionNumber`, `answers`, `submittedAt`. There is no update or delete endpoint, and the model's middleware throws on any update, delete or re-save. To display a submission we load its exact version and render it read-only with that version's labels and options.
 - **uploads**: metadata (owner, type, size, storage key). Files are checked by their real content (magic bytes) against the field's allowed types, and stored outside MongoDB.
 
 ## 3. How a draft moves to a new version
@@ -55,7 +55,15 @@ For every field id:
 
 **Race with publishing.** Each autosave sends the `versionId` and `revision` it was based on. If a newer version was published meanwhile, the server answers `409`; the client reloads the draft (which migrates it) and shows the notices.
 
-## 4. Decisions and trade-offs
+## 4. Authentication and access
+
+- **Roles**: `admin` and `user`. Anyone can register, always as `user`; admins are created by seeding. Only admins reach the template endpoints; users read and write only their own drafts and submissions (every query is scoped by `userId`).
+- **Tokens**: a 15-minute JWT access token and a 7-day opaque refresh token, both in `httpOnly`, `SameSite=Strict` cookies, so page scripts can never read them. The refresh cookie is only sent to `/api/v1/auth`.
+- **Sessions**: only a SHA-256 hash of each refresh token is stored, with a TTL index that expires it. Every refresh **rotates** the token. Reusing an already-rotated token ends that session (it was probably copied), except within 15 seconds, which covers two tabs refreshing at once.
+- **Fresh role checks**: each request re-reads the user, so deleting an account or changing a role takes effect immediately rather than when the token expires.
+- **Hardening**: scrypt password hashes, identical responses and timing for "wrong password" and "unknown email", rate-limited login and register, and an Origin check on state-changing requests as CSRF defence in depth.
+
+## 5. Decisions and trade-offs
 
 1. **Embedded schema per version** instead of separate field collections: versions are immutable snapshots that are always read whole. The cost (repeating unchanged fields in every version) is small for forms.
 2. **Snapshot, not diff**: each published version stores its full schema. Migration compares two snapshots by id, so no change log has to be kept consistent.
@@ -65,7 +73,9 @@ For every field id:
 6. **One validator for both sides.** The browser uses it for per-step feedback; the server uses it as the final check. They cannot disagree.
 7. **Unticked checkbox = no answer.** A required checkbox therefore means "must be ticked" (e.g. accepting terms).
 8. **Text length is capped** (500 short text, 5000 long text) regardless of admin settings, to bound document size.
+9. **scrypt instead of argon2/bcrypt** for passwords: equally suitable, built into Node, so no native add-on to compile on Windows or Alpine.
+10. **Indexes are declared on the Mongoose models** and built at startup, instead of a separate migration tool. There is no data to migrate yet; a tool can be added when there is.
 
-## 5. Not in scope
+## 6. Not in scope
 
 Conditional logic (show field X when Y), calculated fields, form-level permissions beyond admin/user, and editing a submission after it is sent (submissions are immutable by design).
