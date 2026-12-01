@@ -4,6 +4,7 @@ import { parseObjectId } from '../../lib/ids.js';
 import { currentUser } from '../../middleware/authenticate.js';
 import { HttpError } from '../../middleware/errors.js';
 import { parseBody } from '../../middleware/validate.js';
+import { listFormSubmissions } from '../submissions/submissions.service.js';
 import {
   createForm,
   discardDraft,
@@ -82,6 +83,12 @@ adminFormsRouter.post('/:formId/publish', async (req, res) => {
   res
     .status(201)
     .json(await publishDraft(formIdOf(req.params), body.revision, currentUser(req).id));
+});
+
+adminFormsRouter.get('/:formId/submissions', async (req, res) => {
+  const formId = formIdOf(req.params);
+  await getFormDetail(formId); // 404 for unknown forms
+  res.json({ submissions: await listFormSubmissions(formId) });
 });
 
 adminFormsRouter.get('/:formId/versions', async (req, res) => {

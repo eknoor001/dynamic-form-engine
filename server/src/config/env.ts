@@ -39,6 +39,11 @@ const envSchema = z
     /** Send cookies only over HTTPS. Defaults to true in production. */
     COOKIE_SECURE: booleanString,
 
+    /** Directory for uploaded files (created if missing). */
+    UPLOAD_DIR: z.string().min(1).default('uploads'),
+    /** Uploads not used by any draft or submission are deleted after this many hours. */
+    UPLOAD_TEMP_TTL_HOURS: z.coerce.number().positive().default(24),
+
     /** Create the seed accounts on startup if they do not exist. */
     SEED_ON_START: booleanString,
     SEED_ADMIN_EMAIL: z.email().optional(),

@@ -10,7 +10,10 @@ import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { originGuard } from './middleware/origin-guard.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { adminFormsRouter } from './modules/forms/admin-forms.routes.js';
+import { userFormsRouter } from './modules/forms/user-forms.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
+import { submissionsRouter } from './modules/submissions/submissions.routes.js';
+import { uploadsRouter } from './modules/uploads/uploads.routes.js';
 
 export interface AppOptions {
   /** Login/register attempts allowed per IP per 15 minutes. */
@@ -38,6 +41,10 @@ export function createApp(options: AppOptions = {}) {
   admin.use(authenticate, requireRole('admin'));
   admin.use('/forms', adminFormsRouter);
   api.use('/admin', admin);
+
+  api.use('/forms', authenticate, userFormsRouter);
+  api.use('/submissions', authenticate, submissionsRouter);
+  api.use('/uploads', authenticate, uploadsRouter);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

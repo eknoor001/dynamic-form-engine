@@ -1,4 +1,4 @@
-import { Schema, Types, model, type InferSchemaType } from 'mongoose';
+import { Schema, Types, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 import { cleanJson } from '../../db/plugins.js';
 
 export const UPLOAD_STATUSES = ['temp', 'attached'] as const;
@@ -29,4 +29,5 @@ uploadSchema.index({ status: 1, createdAt: 1 });
 cleanJson(uploadSchema, ['storageKey']);
 
 export type Upload = InferSchemaType<typeof uploadSchema>;
+export type UploadDocument = HydratedDocument<Upload>;
 export const UploadModel = model('Upload', uploadSchema);

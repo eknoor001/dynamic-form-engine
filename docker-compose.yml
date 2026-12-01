@@ -44,6 +44,8 @@ services:
       SEED_USER_PASSWORD: Supplier#Demo2026
     ports:
       - '4000:4000'
+    volumes:
+      - uploads:/app/server/uploads
     depends_on:
       mongo:
         condition: service_healthy
@@ -60,3 +62,4 @@ services:
 
 volumes:
   mongo-data:
+  uploads:

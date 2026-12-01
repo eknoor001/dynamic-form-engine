@@ -4,6 +4,7 @@ import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
 import { ensureSampleForm } from './db/sample-form.js';
 import { ensureSeedAccounts } from './db/seed.js';
+import { cleanupStaleUploads } from './modules/uploads/uploads.service.js';
 
 async function main() {
   await connectDatabase(env.MONGODB_URI);
@@ -23,6 +24,17 @@ async function main() {
     });
     setTimeout(() => process.exit(1), 10_000).unref();
   };
+
+  // Hourly clean-up of uploads that no draft or submission uses.
+  const cleanup = setInterval(
+    () => {
+      cleanupStaleUploads().catch((err: unknown) =>
+        logger.error({ err }, 'Upload clean-up failed'),
+      );
+    },
+    60 * 60 * 1000,
+  );
+  cleanup.unref();
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));

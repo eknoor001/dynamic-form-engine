@@ -22,6 +22,8 @@ RUN npm ci --omit=dev --ignore-scripts -w server -w shared && npm cache clean --
 COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/server/dist server/dist
 WORKDIR /app/server
+# Uploaded files live here (mounted as a volume by docker compose).
+RUN mkdir -p /app/server/uploads && chown node:node /app/server/uploads
 USER node
 EXPOSE 4000
 CMD ["node", "dist/server.js"]

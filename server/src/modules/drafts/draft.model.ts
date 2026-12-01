@@ -1,5 +1,5 @@
 import type { Answers, DraftNotice, RetiredAnswer } from '@dfe/shared';
-import { Schema, Types, model, type InferSchemaType } from 'mongoose';
+import { Schema, Types, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 import { cleanJson } from '../../db/plugins.js';
 
 /**
@@ -36,4 +36,5 @@ export type Draft = Omit<
   retiredAnswers: Record<string, RetiredAnswer>;
   notices: DraftNotice[];
 };
+export type DraftDocument = HydratedDocument<InferSchemaType<typeof draftSchema>>;
 export const DraftModel = model('Draft', draftSchema);
