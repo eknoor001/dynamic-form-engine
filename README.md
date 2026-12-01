@@ -4,8 +4,8 @@ A versioned, multi-step form engine built with **MongoDB, Express, React and Nod
 
 Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
 
-> **Status:** Phase 1 of 9 (project setup and architecture). Features land phase by phase; see [Roadmap](#roadmap).
-> The design rationale lives in [DESIGN.md](DESIGN.md) (added in Phase 2).
+> **Status:** Phase 2 of 9 (shared core) complete. Features land phase by phase; see [Roadmap](#roadmap).
+> The design rationale lives in [DESIGN.md](DESIGN.md) (draft; finalised in Phase 9).
 
 ## Tech stack
 
@@ -77,7 +77,7 @@ A pre-commit hook runs ESLint and Prettier on staged files. CI runs format check
 ## Roadmap
 
 1. ✅ Project setup and architecture
-2. Shared core: form schema, field registry, validation builder, draft migration engine
+2. ✅ Shared core: form schema, field registry, validation builder, draft migration engine
 3. Backend foundation: models, authentication, roles, seed data
 4. Template APIs: admin draft editing, transactional publish, version history
 5. User APIs: drafts with migration and autosave, submissions, file uploads
