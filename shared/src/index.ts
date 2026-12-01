@@ -15,5 +15,7 @@ export * from './field-types/convert.js';
 export * from './validation/field-value.js';
 export * from './validation/answers.js';
 
+export * from './utils/stable-stringify.js';
+
 export * from './migration/types.js';
 export * from './migration/migrate-draft.js';

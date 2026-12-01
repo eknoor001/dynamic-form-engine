@@ -3,6 +3,7 @@ import { isEmptyValue, type AnswerValue, type Answers } from '../answers/types.j
 import { convertValue } from '../field-types/convert.js';
 import type { FieldDefinition, FormSchema } from '../schema/form-schema.js';
 import { getFieldMap } from '../schema/traverse.js';
+import { deepEqualJson, stableStringify } from '../utils/stable-stringify.js';
 import { validateFieldValue } from '../validation/field-value.js';
 import type {
   DraftNotice,
@@ -179,16 +180,5 @@ function unknownField(id: string): FieldDefinition {
 }
 
 function sameValue(a: AnswerValue, b: AnswerValue): boolean {
-  return stableStringify(a) === stableStringify(b);
-}
-
-/** JSON with object keys sorted, so equal data always gives equal strings. */
-function stableStringify(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v !== null && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(
-          Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
-        )
-      : v,
-  );
+  return deepEqualJson(a, b);
 }
