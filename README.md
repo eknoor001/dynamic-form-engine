@@ -4,7 +4,7 @@ A versioned, multi-step form engine built with **MongoDB, Express, React and Nod
 
 Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
 
-> **Status:** Phase 6 of 9 complete: the backend and the user-facing web app (sign in, fill in forms, my submissions) are done. The admin form builder comes next. Features land phase by phase; see [Roadmap](#roadmap).
+> **Status:** Phase 7 of 9 complete: all features are built (backend, user screens and the admin form builder). End-to-end testing and final polish come next. Features land phase by phase; see [Roadmap](#roadmap).
 > The design rationale lives in [DESIGN.md](DESIGN.md) (draft; finalised in Phase 9).
 
 ## Tech stack
@@ -71,6 +71,16 @@ Open http://localhost:5173. Vite proxies `/api` to the API, so the browser sees 
 With `SEED_ON_START=true` (the default in Docker Compose and in `server/.env.example`), the API creates an **admin** and a **normal user** account on startup if they don't exist yet. Their emails and passwords are the `SEED_*` values in [`server/.env.example`](server/.env.example) and [`docker-compose.yml`](docker-compose.yml). They are demo values for local use only. Anyone can also register a new normal-user account.
 
 If the database has no forms yet, it also creates and publishes a sample **Supplier onboarding** form (3 steps, every field type) as version 1.
+
+## Using the app
+
+- **As a user** (any account): **Forms** lists the published forms with your progress on each. A form is a step-by-step wizard that saves as you type; if the form changed since your last visit, a banner explains what changed and affected questions are highlighted. **My submissions** shows what you sent, exactly as it was.
+- **As an admin**: **Admin** lists the form templates. Open one to use the builder:
+  - Add, remove and reorder steps, sections and questions by dragging the ⠿ handle (mouse, touch, or keyboard: focus the handle, Space, arrow keys, Space) or with each item's **⋯** menu, which can also move items between sections and steps and duplicate questions.
+  - Select any item to edit it on the right: label, name, type, required, help text, options, length/number rules and allowed file types.
+  - Changes are saved automatically as a draft (with undo/redo). Problems that would block publishing are listed at the top and outlined in the tree.
+  - **Preview** shows the draft as users will see it. **Publish** shows what changes for users and creates the next version. **Discard changes** goes back to the live version.
+  - The **Versions** tab lists every published version; the **Submissions** tab lists who submitted what.
 
 ## API
 
@@ -154,6 +164,6 @@ Server tests run against a real in-memory MongoDB replica set ([mongodb-memory-s
 4. ✅ Template APIs: admin draft editing, transactional publish, version history
 5. ✅ User APIs: drafts with migration and autosave, submissions, file uploads
 6. ✅ Frontend: user form renderer and submissions
-7. Frontend: admin form builder
+7. ✅ Frontend: admin form builder
 8. End-to-end testing and hardening
 9. Final DESIGN.md and README

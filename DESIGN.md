@@ -1,6 +1,6 @@
 # Design
 
-> **Status: draft.** The shared core, the whole backend and the user side of the web app are implemented and tested, including an end-to-end test of the scenario in section 3. The admin form builder is built next; this document is finalised at the end.
+> **Status: draft.** Everything described here is implemented and tested, including an end-to-end test of the scenario in section 3. This document is tightened to its final length in the last phase.
 
 ## 1. The one rule everything follows
 
@@ -83,6 +83,7 @@ For every field id:
 15. **Users get 404, not 403, for other people's submissions and files**, so ids cannot be probed.
 16. **The renderer has no form-specific code.** It walks the version's definition: each step is a wizard page, each section a card, each field is drawn by one component per type. Validation in the browser is the shared validator, so "Next" and "Submit" give the same answers the server will.
 17. **Autosave never loses typing.** Saves are debounced and serialised. If the admin publishes while the user is typing, the save is refused (`409 FORM_UPDATED`); the client reopens the draft (which migrates it) and re-applies the keystrokes that were not saved yet, converted with the same rules as the migration, then saves them.
+18. **The builder edits a plain tree with pure functions** (add, move, duplicate, change type…), which makes undo/redo trivial and the logic unit-testable. It saves the whole tree, never partial patches, and only when it is structurally valid; the same checks the server runs on publish are shown live as a problem list. Before publishing, the admin sees a field-by-field diff against the live version.
 
 ## 6. Not in scope
 
