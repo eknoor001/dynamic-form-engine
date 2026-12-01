@@ -1,5 +1,12 @@
 import type { FormSchema } from '@dfe/shared';
-import { Schema, Types, model, type InferSchemaType, type Query } from 'mongoose';
+import {
+  Schema,
+  Types,
+  model,
+  type HydratedDocument,
+  type InferSchemaType,
+  type Query,
+} from 'mongoose';
 import { WRITE_QUERIES, cleanJson } from '../../db/plugins.js';
 
 export const FORM_VERSION_STATUSES = ['draft', 'published'] as const;
@@ -69,4 +76,5 @@ cleanJson(formVersionSchema);
 export type FormVersion = Omit<InferSchemaType<typeof formVersionSchema>, 'definition'> & {
   definition: FormSchema;
 };
+export type FormVersionDocument = HydratedDocument<InferSchemaType<typeof formVersionSchema>>;
 export const FormVersionModel = model('FormVersion', formVersionSchema);

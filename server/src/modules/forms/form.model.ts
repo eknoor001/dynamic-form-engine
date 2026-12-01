@@ -1,4 +1,4 @@
-import { Schema, Types, model, type InferSchemaType } from 'mongoose';
+import { Schema, Types, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 import { cleanJson } from '../../db/plugins.js';
 
 /** A form template. Its content lives in versions (see form-version.model.ts). */
@@ -18,4 +18,5 @@ const formSchema = new Schema(
 cleanJson(formSchema);
 
 export type Form = InferSchemaType<typeof formSchema>;
+export type FormDocument = HydratedDocument<Form>;
 export const FormModel = model('Form', formSchema);

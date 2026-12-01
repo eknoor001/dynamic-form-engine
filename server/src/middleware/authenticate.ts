@@ -1,5 +1,6 @@
 import type { UserRole } from '@dfe/shared';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
+import type { AuthUser } from '../modules/auth/auth.types.js';
 import { toAuthUser } from '../modules/auth/auth.service.js';
 import { ACCESS_COOKIE } from '../modules/auth/cookies.js';
 import { verifyAccessToken } from '../modules/auth/tokens.js';
@@ -26,6 +27,12 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   req.user = toAuthUser(user);
   next();
 };
+
+/** The signed-in user of a request that went through `authenticate`. */
+export function currentUser(req: Request): AuthUser {
+  if (req.user === undefined) throw unauthenticated();
+  return req.user;
+}
 
 /** Allow only the given roles. Use after `authenticate`. */
 export function requireRole(...roles: UserRole[]): RequestHandler {

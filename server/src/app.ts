@@ -5,9 +5,11 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { authenticate, requireRole } from './middleware/authenticate.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { originGuard } from './middleware/origin-guard.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { adminFormsRouter } from './modules/forms/admin-forms.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 
 export interface AppOptions {
@@ -31,6 +33,11 @@ export function createApp(options: AppOptions = {}) {
   const api = express.Router();
   api.use('/health', healthRouter);
   api.use('/auth', createAuthRouter({ attemptsPerWindow: options.authAttemptsPerWindow ?? 20 }));
+
+  const admin = express.Router();
+  admin.use(authenticate, requireRole('admin'));
+  admin.use('/forms', adminFormsRouter);
+  api.use('/admin', admin);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
