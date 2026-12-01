@@ -15,12 +15,22 @@ const submissionsList = async () => ({
 const submission = async () => ({
   Component: (await import('../features/submissions/SubmissionsPages')).SubmissionPage,
 });
-const adminHome = async () => {
-  const { AdminHomePage } = await import('../pages/AdminHomePage');
+const adminForms = async () => {
+  const { AdminFormsPage } = await import('../features/admin/AdminFormsPage');
   return {
     Component: () => (
       <RequireAuth role="admin">
-        <AdminHomePage />
+        <AdminFormsPage />
+      </RequireAuth>
+    ),
+  };
+};
+const formBuilder = async () => {
+  const { FormBuilderPage } = await import('../features/builder/FormBuilderPage');
+  return {
+    Component: () => (
+      <RequireAuth role="admin">
+        <FormBuilderPage />
       </RequireAuth>
     ),
   };
@@ -56,7 +66,8 @@ export const routes: RouteObject[] = [
       { path: 'forms/:formId', lazy: fillForm },
       { path: 'submissions', lazy: submissionsList },
       { path: 'submissions/:submissionId', lazy: submission },
-      { path: 'admin', lazy: adminHome },
+      { path: 'admin', lazy: adminForms },
+      { path: 'admin/forms/:formId', lazy: formBuilder },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

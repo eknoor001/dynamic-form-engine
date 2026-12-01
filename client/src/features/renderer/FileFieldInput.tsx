@@ -14,6 +14,7 @@ import { IconFile, IconTrash, IconUpload } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { uploadsApi } from '../../api/endpoints';
 import { ApiError } from '../../api/http';
+import { usePreviewMode } from './RendererMode';
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -50,6 +51,7 @@ export function FileFieldInput({
     .join(',');
   const allowed = config.accept.map((type) => UPLOAD_MIME_TYPES[type].label).join(', ');
   const full = value.length >= config.maxFiles;
+  const preview = usePreviewMode();
 
   const upload = async (file: File | null) => {
     if (!file) return;
@@ -112,7 +114,12 @@ export function FileFieldInput({
             </Group>
           </Paper>
         ))}
-        {!full && (
+        {preview && (
+          <Text size="xs" c="dimmed">
+            Uploads are switched off in preview.
+          </Text>
+        )}
+        {!full && !preview && (
           <FileButton onChange={(f) => void upload(f)} accept={accept}>
             {(props) => (
               <Button
