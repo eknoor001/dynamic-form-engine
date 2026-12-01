@@ -1,0 +1,87 @@
+# Dynamic Form Engine
+
+A versioned, multi-step form engine built with **MongoDB, Express, React and Node.js** (TypeScript throughout).
+
+Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
+
+> **Status:** Phase 1 of 9 (project setup and architecture). Features land phase by phase; see [Roadmap](#roadmap).
+> The design rationale lives in [DESIGN.md](DESIGN.md) (added in Phase 2).
+
+## Tech stack
+
+| Layer    | Choice                                                                      |
+| -------- | --------------------------------------------------------------------------- |
+| Monorepo | npm workspaces: `shared`, `server`, `client`                                |
+| Frontend | React 19, Vite, React Router, TanStack Query, React Hook Form, Mantine UI   |
+| Backend  | Node.js 22, Express 5, Mongoose, Zod, pino                                  |
+| Database | MongoDB 8 (single-node replica set, needed for transactions)                |
+| Shared   | Form schema types, field registry, validation builder, migration engine     |
+| Testing  | Vitest, Supertest, mongodb-memory-server, React Testing Library, Playwright |
+| Tooling  | TypeScript, ESLint, Prettier, Husky + lint-staged, GitHub Actions, Docker   |
+
+## Repository layout
+
+```
+.
+├─ shared/   # Code used by both client and server (schema types, validation, draft migration)
+├─ server/   # Express REST API  (/api/v1)
+├─ client/   # React single-page app (admin builder + user form renderer)
+├─ docker-compose.yml
+└─ .github/workflows/ci.yml
+```
+
+## Getting started
+
+### Prerequisites
+
+- Node.js **22.12+** (see `.nvmrc`)
+- Docker Desktop (for MongoDB, or for running the whole stack)
+
+### Option A: run everything in Docker
+
+```bash
+docker compose up --build
+```
+
+| Service | URL                                 |
+| ------- | ----------------------------------- |
+| Web app | http://localhost:8080               |
+| API     | http://localhost:4000/api/v1/health |
+| MongoDB | mongodb://localhost:27017           |
+
+### Option B: local development (hot reload)
+
+```bash
+npm install
+cp server/.env.example server/.env
+npm run dev:db        # starts MongoDB (replica set) in Docker
+npm run dev           # shared (watch) + API on :4000 + web on :5173
+```
+
+Open http://localhost:5173. Vite proxies `/api` to the API, so the browser sees a single origin, just as it does in production.
+
+## Scripts (run from the repo root)
+
+| Script              | What it does                                      |
+| ------------------- | ------------------------------------------------- |
+| `npm run dev`       | Watch-build `shared`, run API and web dev servers |
+| `npm run dev:db`    | Start MongoDB in Docker                           |
+| `npm run build`     | Production build of all packages                  |
+| `npm test`          | Run all unit and integration tests                |
+| `npm run typecheck` | Type-check all packages                           |
+| `npm run lint`      | ESLint                                            |
+| `npm run format`    | Prettier (write)                                  |
+
+A pre-commit hook runs ESLint and Prettier on staged files. CI runs format check, lint, typecheck, tests and build on every push and pull request.
+
+## Roadmap
+
+1. ✅ Project setup and architecture
+2. Shared core: form schema, field registry, validation builder, draft migration engine
+3. Backend foundation: models, authentication, roles, seed data
+4. Template APIs: admin draft editing, transactional publish, version history
+5. User APIs: drafts with migration and autosave, submissions, file uploads
+6. Frontend: user form renderer and submissions
+7. Frontend: admin form builder
+8. End-to-end testing and hardening
+9. Final DESIGN.md and README
