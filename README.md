@@ -43,11 +43,11 @@ Forms are data, not code. An admin designs a form as steps → sections → fiel
 docker compose up --build
 ```
 
-| Service | URL                                 |
-| ------- | ----------------------------------- |
-| Web app | http://localhost:8080               |
-| API     | http://localhost:4000/api/v1/health |
-| MongoDB | mongodb://localhost:27017           |
+| Service | URL                                              |
+| ------- | ------------------------------------------------ |
+| Web app | http://localhost:3000 (override with `WEB_PORT`) |
+| API     | http://localhost:4000/api/v1/health              |
+| MongoDB | mongodb://localhost:27017                        |
 
 ### Option B: local development (hot reload)
 
