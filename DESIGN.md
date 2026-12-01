@@ -1,6 +1,6 @@
 # Design
 
-> **Status: draft.** The shared core (`shared/`) and the whole backend (`server/`) are implemented and tested, including an end-to-end test of the scenario in section 3. The web client is built next; this document is finalised at the end.
+> **Status: draft.** The shared core, the whole backend and the user side of the web app are implemented and tested, including an end-to-end test of the scenario in section 3. The admin form builder is built next; this document is finalised at the end.
 
 ## 1. The one rule everything follows
 
@@ -81,6 +81,8 @@ For every field id:
 13. **Autosave checks shape, submit checks rules.** A draft may hold work in progress (a half-typed email), so autosave only checks that each value has the right shape for its field type and drops keys that are not fields. Required fields and value rules are enforced on submit, inside the same transaction that creates the submission.
 14. **File answers are rebuilt on the server.** The client sends only upload ids; name, size and type are read from the upload records, which must belong to the same user, form and field. A client cannot attach someone else's file or misreport a file's type.
 15. **Users get 404, not 403, for other people's submissions and files**, so ids cannot be probed.
+16. **The renderer has no form-specific code.** It walks the version's definition: each step is a wizard page, each section a card, each field is drawn by one component per type. Validation in the browser is the shared validator, so "Next" and "Submit" give the same answers the server will.
+17. **Autosave never loses typing.** Saves are debounced and serialised. If the admin publishes while the user is typing, the save is refused (`409 FORM_UPDATED`); the client reopens the draft (which migrates it) and re-applies the keystrokes that were not saved yet, converted with the same rules as the migration, then saves them.
 
 ## 6. Not in scope
 
