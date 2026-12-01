@@ -4,7 +4,7 @@ A versioned, multi-step form engine built with **MongoDB, Express, React and Nod
 
 Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
 
-> **Status:** Phase 3 of 9 (backend foundation: models and authentication) complete. Features land phase by phase; see [Roadmap](#roadmap).
+> **Status:** Phase 4 of 9 (admin form APIs: drafts, publishing, versions) complete. Features land phase by phase; see [Roadmap](#roadmap).
 > The design rationale lives in [DESIGN.md](DESIGN.md) (draft; finalised in Phase 9).
 
 ## Tech stack
@@ -64,6 +64,8 @@ Open http://localhost:5173. Vite proxies `/api` to the API, so the browser sees 
 
 With `SEED_ON_START=true` (the default in Docker Compose and in `server/.env.example`), the API creates an **admin** and a **normal user** account on startup if they don't exist yet. Their emails and passwords are the `SEED_*` values in [`server/.env.example`](server/.env.example) and [`docker-compose.yml`](docker-compose.yml). They are demo values for local use only. Anyone can also register a new normal-user account.
 
+If the database has no forms yet, it also creates and publishes a sample **Supplier onboarding** form (3 steps, every field type) as version 1.
+
 ## API
 
 All endpoints are under `/api/v1` and return JSON. Errors look like `{ "error": { "code", "message", "details?" } }`.
@@ -77,7 +79,25 @@ All endpoints are under `/api/v1` and return JSON. Errors look like `{ "error": 
 | POST   | `/auth/logout`   | any           | End the session and clear cookies                   |
 | GET    | `/auth/me`       | signed in     | The current user                                    |
 
-Form, draft, submission and upload endpoints arrive in Phases 4 and 5.
+**Admin: form templates** (admin role required; `:id` is the form id)
+
+| Method | Path                                | Purpose                                                         |
+| ------ | ----------------------------------- | --------------------------------------------------------------- |
+| GET    | `/admin/forms`                      | List forms (`?includeArchived=true` to include archived ones)   |
+| POST   | `/admin/forms`                      | Create a form (`title`, `description`) with an empty draft      |
+| GET    | `/admin/forms/:id`                  | Form, its draft, and its published version history              |
+| PATCH  | `/admin/forms/:id`                  | Change title or description                                     |
+| POST   | `/admin/forms/:id/archive`          | Hide the form from users (`/unarchive` to undo)                 |
+| GET    | `/admin/forms/:id/draft`            | The working draft                                               |
+| PUT    | `/admin/forms/:id/draft`            | Save the whole tree: `{ definition, revision }`                 |
+| POST   | `/admin/forms/:id/draft/discard`    | Reset the draft to the latest published version: `{ revision }` |
+| POST   | `/admin/forms/:id/publish`          | Publish the draft as the next version: `{ revision }`           |
+| GET    | `/admin/forms/:id/versions`         | Published versions, newest first                                |
+| GET    | `/admin/forms/:id/versions/:number` | One published version, in full                                  |
+
+`revision` is the draft's optimistic-lock counter: a save or publish based on an outdated revision gets `409 REVISION_CONFLICT`. Publishing an incomplete form gets `422 NOT_PUBLISHABLE` with a list of problems; publishing without changes gets `409 NOTHING_TO_PUBLISH`.
+
+Draft, submission and upload endpoints for users arrive in Phase 5.
 
 ## Scripts (run from the repo root)
 
@@ -101,7 +121,7 @@ Server tests run against a real in-memory MongoDB replica set ([mongodb-memory-s
 1. ✅ Project setup and architecture
 2. ✅ Shared core: form schema, field registry, validation builder, draft migration engine
 3. ✅ Backend foundation: models, authentication, roles, seed data
-4. Template APIs: admin draft editing, transactional publish, version history
+4. ✅ Template APIs: admin draft editing, transactional publish, version history
 5. User APIs: drafts with migration and autosave, submissions, file uploads
 6. Frontend: user form renderer and submissions
 7. Frontend: admin form builder

@@ -1,6 +1,6 @@
 # Design
 
-> **Status: draft.** Implemented so far: the shared core (schema, validation, draft migration) in `shared/`, and the database models plus authentication in `server/`. The form, draft and submission APIs described below are built in the next phases; this document is updated as they land.
+> **Status: draft.** Implemented so far: the shared core (schema, validation, draft migration) in `shared/`; the database models, authentication and the admin template APIs (draft editing, transactional publish, version history) in `server/`. The user draft and submission APIs are built next; this document is updated as they land.
 
 ## 1. The one rule everything follows
 
@@ -30,7 +30,8 @@ users          1 ─── * uploads                             (referenced fro
 
 - **forms**: title, description, `latestPublishedVersionId`, `latestVersionNumber`.
 - **formVersions**: `formId`, `status` (`draft` | `published`), `versionNumber`, and the full form tree (steps → sections → fields) embedded in one document as `definition` (`schema` is reserved by Mongoose). A form is always read and written as a whole, so embedding is simpler and faster than spreading it across collections. Published versions are **never updated**: Mongoose query middleware narrows every update or delete so it cannot match a published version, and re-saving a loaded published document throws. Partial unique indexes allow only one `draft` per form and each version number only once.
-- **Admin editing**: the admin edits the single `draft` version (saved as a whole tree, with a `revision` number for optimistic locking so two admins cannot silently overwrite each other). **Publishing** validates the draft strictly, then copies its schema into a new `published` version `N+1` and points the form at it, in one transaction. Users only ever see published versions.
+- **Admin editing**: the admin edits the single `draft` version, saving the whole tree at once with the `revision` it was based on. A save based on an older revision is refused (`409`), so two admins cannot silently overwrite each other. Drafts may be incomplete; only publishing requires a complete form.
+- **Publishing** runs in one MongoDB transaction: check the draft's revision, validate strictly (no empty steps or sections, unique field names, choice fields have options), refuse if nothing changed since the last version, create the immutable `published` version `N+1`, point the form at it, and bump the draft's revision. If two admins publish at the same moment, the unique version-number index and the conditional updates let exactly one succeed; the other gets `409`. Users only ever see published versions. "Discard changes" resets the draft to the latest published version.
 - **drafts** (the user's in-progress answers): `versionId` it was last saved against, `answers`, `retiredAnswers`, `notices`, current step, `revision`.
 - **submissions**: `versionId`, `versionNumber`, `answers`, `submittedAt`. There is no update or delete endpoint, and the model's middleware throws on any update, delete or re-save. To display a submission we load its exact version and render it read-only with that version's labels and options.
 - **uploads**: metadata (owner, type, size, storage key). Files are checked by their real content (magic bytes) against the field's allowed types, and stored outside MongoDB.
@@ -75,6 +76,8 @@ For every field id:
 8. **Text length is capped** (500 short text, 5000 long text) regardless of admin settings, to bound document size.
 9. **scrypt instead of argon2/bcrypt** for passwords: equally suitable, built into Node, so no native add-on to compile on Windows or Alpine.
 10. **Indexes are declared on the Mongoose models** and built at startup, instead of a separate migration tool. There is no data to migrate yet; a tool can be added when there is.
+11. **Only the form tree is versioned.** A form's title and description are plain properties of the form and can be edited without publishing; field labels, options and structure are what users answer against, so only they are frozen in versions.
+12. **Forms are archived, never deleted**, because submissions point at their versions forever.
 
 ## 6. Not in scope
 
