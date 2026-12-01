@@ -96,6 +96,7 @@ async function openDraft(formId: string, cookie = supplier.cookie) {
   const res = await as(cookie).get(`/forms/${formId}/draft`);
   expect(res.status).toBe(200);
   return res.body as {
+    form: { title: string };
     draft: {
       versionId: string;
       versionNumber: number;
@@ -139,6 +140,7 @@ describe('the assignment scenario, end to end', () => {
     const opened = await openDraft(formId);
     expect(opened.draft.versionNumber).toBe(2);
     expect(opened.migration).toMatchObject({ fromVersion: 1, toVersion: 2 });
+    expect(opened.form.title).toBe('Supplier onboarding');
 
     // A renamed (and moved) field keeps its value; text → number is converted.
     expect(opened.draft.answers).toEqual({

@@ -103,7 +103,16 @@ export async function openDraft(user: AuthUser, formId: Types.ObjectId) {
     }
   }
 
-  return { draft: draftJson(draft), version: versionJson(available.version), migration };
+  return {
+    form: {
+      id: available.form.id as string,
+      title: available.form.title,
+      description: available.form.description,
+    },
+    draft: draftJson(draft),
+    version: versionJson(available.version),
+    migration,
+  };
 }
 
 async function findOrCreateDraft(
