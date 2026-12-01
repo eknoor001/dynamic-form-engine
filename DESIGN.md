@@ -1,6 +1,6 @@
 # Design
 
-> **Status: draft.** Implemented so far: the shared core (schema, validation, draft migration) in `shared/`; the database models, authentication and the admin template APIs (draft editing, transactional publish, version history) in `server/`. The user draft and submission APIs are built next; this document is updated as they land.
+> **Status: draft.** The shared core (`shared/`) and the whole backend (`server/`) are implemented and tested, including an end-to-end test of the scenario in section 3. The web client is built next; this document is finalised at the end.
 
 ## 1. The one rule everything follows
 
@@ -34,7 +34,7 @@ users          1 ─── * uploads                             (referenced fro
 - **Publishing** runs in one MongoDB transaction: check the draft's revision, validate strictly (no empty steps or sections, unique field names, choice fields have options), refuse if nothing changed since the last version, create the immutable `published` version `N+1`, point the form at it, and bump the draft's revision. If two admins publish at the same moment, the unique version-number index and the conditional updates let exactly one succeed; the other gets `409`. Users only ever see published versions. "Discard changes" resets the draft to the latest published version.
 - **drafts** (the user's in-progress answers): `versionId` it was last saved against, `answers`, `retiredAnswers`, `notices`, current step, `revision`.
 - **submissions**: `versionId`, `versionNumber`, `answers`, `submittedAt`. There is no update or delete endpoint, and the model's middleware throws on any update, delete or re-save. To display a submission we load its exact version and render it read-only with that version's labels and options.
-- **uploads**: metadata (owner, type, size, storage key). Files are checked by their real content (magic bytes) against the field's allowed types, and stored outside MongoDB.
+- **uploads**: metadata (owner, form, field, detected type, size, storage key). The bytes are stored on disk under random names, outside MongoDB. A file's type is detected from its content (magic bytes) and must be one the field allows; the name the browser sent is only kept, cleaned, for display. An upload starts as `temp`; submitting marks it `attached` to the submission, after which it cannot be deleted. Temporary uploads that no draft refers to are removed after a TTL (24 hours by default).
 
 ## 3. How a draft moves to a new version
 
@@ -78,6 +78,9 @@ For every field id:
 10. **Indexes are declared on the Mongoose models** and built at startup, instead of a separate migration tool. There is no data to migrate yet; a tool can be added when there is.
 11. **Only the form tree is versioned.** A form's title and description are plain properties of the form and can be edited without publishing; field labels, options and structure are what users answer against, so only they are frozen in versions.
 12. **Forms are archived, never deleted**, because submissions point at their versions forever.
+13. **Autosave checks shape, submit checks rules.** A draft may hold work in progress (a half-typed email), so autosave only checks that each value has the right shape for its field type and drops keys that are not fields. Required fields and value rules are enforced on submit, inside the same transaction that creates the submission.
+14. **File answers are rebuilt on the server.** The client sends only upload ids; name, size and type are read from the upload records, which must belong to the same user, form and field. A client cannot attach someone else's file or misreport a file's type.
+15. **Users get 404, not 403, for other people's submissions and files**, so ids cannot be probed.
 
 ## 6. Not in scope
 

@@ -4,7 +4,7 @@ A versioned, multi-step form engine built with **MongoDB, Express, React and Nod
 
 Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
 
-> **Status:** Phase 4 of 9 (admin form APIs: drafts, publishing, versions) complete. Features land phase by phase; see [Roadmap](#roadmap).
+> **Status:** Phase 5 of 9 complete: the backend is finished (auth, admin form APIs, user drafts, submissions and uploads). The web screens come next. Features land phase by phase; see [Roadmap](#roadmap).
 > The design rationale lives in [DESIGN.md](DESIGN.md) (draft; finalised in Phase 9).
 
 ## Tech stack
@@ -48,6 +48,12 @@ docker compose up --build
 | Web app | http://localhost:3000 (override with `WEB_PORT`) |
 | API     | http://localhost:4000/api/v1/health              |
 | MongoDB | mongodb://localhost:27017                        |
+
+Data (MongoDB and uploaded files) is kept in Docker volumes between runs. To start again from a clean database with just the demo accounts and the sample form:
+
+```bash
+docker compose down -v && docker compose up --build
+```
 
 ### Option B: local development (hot reload)
 
@@ -94,10 +100,34 @@ All endpoints are under `/api/v1` and return JSON. Errors look like `{ "error": 
 | POST   | `/admin/forms/:id/publish`          | Publish the draft as the next version: `{ revision }`           |
 | GET    | `/admin/forms/:id/versions`         | Published versions, newest first                                |
 | GET    | `/admin/forms/:id/versions/:number` | One published version, in full                                  |
+| GET    | `/admin/forms/:id/submissions`      | All submissions of the form, with who submitted them            |
 
 `revision` is the draft's optimistic-lock counter: a save or publish based on an outdated revision gets `409 REVISION_CONFLICT`. Publishing an incomplete form gets `422 NOT_PUBLISHABLE` with a list of problems; publishing without changes gets `409 NOTHING_TO_PUBLISH`.
 
-Draft, submission and upload endpoints for users arrive in Phase 5.
+**Filling in forms** (any signed-in user; `:id` is the form id)
+
+| Method | Path                | Purpose                                                                                   |
+| ------ | ------------------- | ----------------------------------------------------------------------------------------- |
+| GET    | `/forms`            | Published forms, with the user's draft status and submission count                        |
+| GET    | `/forms/:id`        | The form's latest published version                                                       |
+| GET    | `/forms/:id/draft`  | Open (or start) the user's draft; migrates it to the latest version and says what changed |
+| PUT    | `/forms/:id/draft`  | Autosave: `{ answers, currentStepId, versionId, revision }`                               |
+| DELETE | `/forms/:id/draft`  | Start over                                                                                |
+| POST   | `/forms/:id/submit` | Submit the draft: `{ versionId, revision }`                                               |
+| GET    | `/submissions`      | The user's own submissions                                                                |
+| GET    | `/submissions/:id`  | One submission with the exact version it was submitted on (own only; admins: any)         |
+
+Autosave gets `409 FORM_UPDATED` when a newer version was published (reopen the draft to migrate it) and `409 REVISION_CONFLICT` when another window saved in between. Submitting an incomplete form gets `422 INCOMPLETE` with an error per field.
+
+**Files**
+
+| Method | Path           | Purpose                                                                             |
+| ------ | -------------- | ----------------------------------------------------------------------------------- |
+| POST   | `/uploads`     | Multipart `file`, `formId`, `fieldId`; returns `{ uploadId, name, size, mimeType }` |
+| GET    | `/uploads/:id` | Download (owner or admin)                                                           |
+| DELETE | `/uploads/:id` | Delete a file that is not part of a submission yet                                  |
+
+A file's type is detected from its content, not its name, and must be one the field allows (`415` otherwise); the field's size limit applies (`413`). Put `{ uploadId }` items in the file question's answer to attach them to the draft. Uploads that no draft or submission uses are deleted after `UPLOAD_TEMP_TTL_HOURS`.
 
 ## Scripts (run from the repo root)
 
@@ -122,7 +152,7 @@ Server tests run against a real in-memory MongoDB replica set ([mongodb-memory-s
 2. ✅ Shared core: form schema, field registry, validation builder, draft migration engine
 3. ✅ Backend foundation: models, authentication, roles, seed data
 4. ✅ Template APIs: admin draft editing, transactional publish, version history
-5. User APIs: drafts with migration and autosave, submissions, file uploads
+5. ✅ User APIs: drafts with migration and autosave, submissions, file uploads
 6. Frontend: user form renderer and submissions
 7. Frontend: admin form builder
 8. End-to-end testing and hardening
