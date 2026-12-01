@@ -33,6 +33,15 @@ services:
       MONGODB_URI: mongodb://mongo:27017/dynamic-form-engine?directConnection=true
       CORS_ORIGIN: http://localhost:${WEB_PORT:-3000}
       LOG_LEVEL: info
+      # Local demo settings. For a real deployment set a random JWT_SECRET,
+      # serve over HTTPS with COOKIE_SECURE=true, and turn off the seed accounts.
+      JWT_SECRET: ${JWT_SECRET:-local-demo-secret-not-for-production-use-0001}
+      COOKIE_SECURE: 'false'
+      SEED_ON_START: 'true'
+      SEED_ADMIN_EMAIL: admin@example.com
+      SEED_ADMIN_PASSWORD: Admin#Demo2026
+      SEED_USER_EMAIL: supplier@example.com
+      SEED_USER_PASSWORD: Supplier#Demo2026
     ports:
       - '4000:4000'
     depends_on:

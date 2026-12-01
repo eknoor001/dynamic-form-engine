@@ -2,9 +2,11 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './db/connection.js';
+import { ensureSeedAccounts } from './db/seed.js';
 
 async function main() {
   await connectDatabase(env.MONGODB_URI);
+  if (env.SEED_ON_START) await ensureSeedAccounts();
 
   const server = createApp().listen(env.PORT, () => {
     logger.info(`API listening on http://localhost:${env.PORT}/api/v1`);
