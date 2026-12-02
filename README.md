@@ -4,7 +4,7 @@ A versioned, multi-step form engine built with **MongoDB, Express, React and Nod
 
 Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
 
-> **Status:** Phase 7 of 9 complete: all features are built (backend, user screens and the admin form builder). End-to-end testing and final polish come next. Features land phase by phase; see [Roadmap](#roadmap).
+> **Status:** Phase 8 of 9 complete: all features are built and covered by unit, integration, browser end-to-end and accessibility tests. Final documentation polish comes next. Features land phase by phase; see [Roadmap](#roadmap).
 > The design rationale lives in [DESIGN.md](DESIGN.md) (draft; finalised in Phase 9).
 
 ## Tech stack
@@ -43,11 +43,11 @@ Forms are data, not code. An admin designs a form as steps → sections → fiel
 docker compose up --build
 ```
 
-| Service | URL                                              |
-| ------- | ------------------------------------------------ |
-| Web app | http://localhost:3000 (override with `WEB_PORT`) |
-| API     | http://localhost:4000/api/v1/health              |
-| MongoDB | mongodb://localhost:27017                        |
+| Service | URL                                                    |
+| ------- | ------------------------------------------------------ |
+| Web app | http://localhost:3000 (override with `WEB_PORT`)       |
+| API     | http://localhost:4000/api/v1/health                    |
+| MongoDB | mongodb://localhost:27018 (override with `MONGO_PORT`) |
 
 Data (MongoDB and uploaded files) is kept in Docker volumes between runs. To start again from a clean database with just the demo accounts and the sample form:
 
@@ -60,7 +60,7 @@ docker compose down -v && docker compose up --build
 ```bash
 npm install
 cp server/.env.example server/.env
-npm run dev:db        # starts MongoDB (replica set) in Docker
+npm run dev:db        # starts MongoDB (replica set) in Docker, on localhost:27018
 npm run dev           # shared (watch) + API on :4000 + web on :5173
 ```
 
@@ -141,20 +141,47 @@ A file's type is detected from its content, not its name, and must be one the fi
 
 ## Scripts (run from the repo root)
 
-| Script                   | What it does                                      |
-| ------------------------ | ------------------------------------------------- |
-| `npm run dev`            | Watch-build `shared`, run API and web dev servers |
-| `npm run dev:db`         | Start MongoDB in Docker                           |
-| `npm run build`          | Production build of all packages                  |
-| `npm test`               | Run all unit and integration tests                |
-| `npm run typecheck`      | Type-check all packages                           |
-| `npm run lint`           | ESLint                                            |
-| `npm run format`         | Prettier (write)                                  |
-| `npm run seed -w server` | Create the demo accounts (if missing)             |
+| Script                   | What it does                                        |
+| ------------------------ | --------------------------------------------------- |
+| `npm run dev`            | Watch-build `shared`, run API and web dev servers   |
+| `npm run dev:db`         | Start MongoDB in Docker                             |
+| `npm run build`          | Production build of all packages                    |
+| `npm test`               | Run all unit and integration tests                  |
+| `npm run typecheck`      | Type-check all packages                             |
+| `npm run lint`           | ESLint                                              |
+| `npm run format`         | Prettier (write)                                    |
+| `npm run seed -w server` | Create the demo accounts (if missing)               |
+| `npm run test:e2e`       | Browser tests against the running stack (see below) |
 
-A pre-commit hook runs ESLint and Prettier on staged files. CI runs format check, lint, typecheck, tests and build on every push and pull request.
+A pre-commit hook runs ESLint and Prettier on staged files.
 
-Server tests run against a real in-memory MongoDB replica set ([mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server)). The first run downloads a MongoDB binary (about 800 MB) and caches it.
+## Testing
+
+| Layer         | Where                                                | What it covers                                                                                           |
+| ------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Unit          | `shared/`, `client/` (Vitest, React Testing Library) | Migration engine, validation, schema checks, builder model, renderer, autosave, API client               |
+| Integration   | `server/tests` (Vitest, Supertest)                   | Every API endpoint against a real in-memory MongoDB replica set, including the full assignment scenario  |
+| End-to-end    | `e2e/` (Playwright)                                  | The assignment scenario, the builder, uploads and accounts in a real browser, on desktop and phone sizes |
+| Accessibility | `e2e/tests/accessibility.spec.ts` (axe)              | No serious or critical WCAG 2.1 AA issues on any main screen, in light and dark mode                     |
+
+Server tests use [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server); the first run downloads a MongoDB binary (about 800 MB) and caches it.
+
+The end-to-end tests run against a running stack (by default the Docker one on http://localhost:3000; set `E2E_BASE_URL` for another) and sign in as the demo admin. They create their own uniquely named forms and users and archive their forms afterwards.
+
+```bash
+docker compose up -d --build
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+CI runs format check, lint, typecheck, unit and integration tests and the build on every push and pull request, then starts the Docker stack and runs the end-to-end tests.
+
+## Security notes
+
+- Passwords are hashed with scrypt; sessions use short-lived JWT access tokens and rotating refresh tokens in `httpOnly`, `SameSite=Strict` cookies.
+- Login and registration are rate-limited (failed attempts only); uploads are limited per account and checked by content type and size.
+- The web app is served with a strict Content Security Policy and other security headers; the API uses helmet and rejects cross-site state-changing requests.
+- Docker Compose publishes MongoDB and the API on `127.0.0.1` only. The settings in `docker-compose.yml` are for local use: for a real deployment set a random `JWT_SECRET`, serve over HTTPS with `COOKIE_SECURE=true`, and turn off the demo accounts.
 
 ## Roadmap
 
@@ -165,5 +192,5 @@ Server tests run against a real in-memory MongoDB replica set ([mongodb-memory-s
 5. ✅ User APIs: drafts with migration and autosave, submissions, file uploads
 6. ✅ Frontend: user form renderer and submissions
 7. ✅ Frontend: admin form builder
-8. End-to-end testing and hardening
+8. ✅ End-to-end testing and hardening
 9. Final DESIGN.md and README
