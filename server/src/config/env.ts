@@ -18,7 +18,7 @@ const envSchema = z
     MONGODB_URI: z
       .string()
       .min(1)
-      .default('mongodb://localhost:27017/dynamic-form-engine?directConnection=true'),
+      .default('mongodb://localhost:27018/dynamic-form-engine?directConnection=true'),
     CORS_ORIGIN: z
       .string()
       .default('http://localhost:5173')

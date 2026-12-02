@@ -13,5 +13,6 @@ RUN npm run build -w shared && npm run build -w client
 
 FROM nginx:1.27-alpine AS runtime
 COPY client/nginx.conf /etc/nginx/conf.d/default.conf
+COPY client/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /app/client/dist /usr/share/nginx/html
 EXPOSE 80

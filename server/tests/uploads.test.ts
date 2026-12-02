@@ -99,6 +99,17 @@ describe('uploading', () => {
     expect((await request(app).post('/api/v1/uploads')).status).toBe(401);
   });
 
+  it('limits how many files one account can upload in a short time', async () => {
+    for (let i = 0; i < 60; i += 1) {
+      expect((await upload(supplier.cookie, PNG, `f${i}.png`)).status).toBe(201);
+    }
+    const blocked = await upload(supplier.cookie, PNG, 'one-too-many.png');
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('TOO_MANY_UPLOADS');
+    // Another account is not affected.
+    expect((await upload(admin.cookie, PNG, 'admin.png')).status).toBe(201);
+  });
+
   it('keeps only the base name of the file', async () => {
     const res = await upload(supplier.cookie, PNG, '../../etc/evil.png');
     expect(res.status).toBe(201);
