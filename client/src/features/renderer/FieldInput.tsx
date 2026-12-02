@@ -21,6 +21,8 @@ export interface FieldInputProps {
   onBlur: () => void;
   error?: string | undefined;
   notice?: DraftNotice | undefined;
+  /** The notice has been dealt with (e.g. the answer was fixed). */
+  noticeResolved?: boolean;
 }
 
 /**
@@ -35,6 +37,7 @@ export function FieldInput({
   onBlur,
   error,
   notice,
+  noticeResolved = false,
 }: FieldInputProps) {
   const label = (
     <>
@@ -186,7 +189,7 @@ export function FieldInput({
 
   return (
     <div data-field-id={field.id}>
-      <NoticeMessage notice={notice} />
+      <NoticeMessage notice={notice} resolved={noticeResolved} />
       {input}
     </div>
   );

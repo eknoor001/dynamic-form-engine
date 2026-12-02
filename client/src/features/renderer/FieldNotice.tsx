@@ -1,6 +1,6 @@
 import type { DraftNotice } from '@dfe/shared';
 import { Alert, Badge, Text } from '@mantine/core';
-import { IconAlertTriangle, IconHistory } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCircleCheck, IconHistory } from '@tabler/icons-react';
 
 /** A small badge next to a field's label for "new" and "now required". */
 export function NoticeBadge({ notice }: { notice: DraftNotice | undefined }) {
@@ -21,12 +21,28 @@ export function NoticeBadge({ notice }: { notice: DraftNotice | undefined }) {
   return null;
 }
 
-/** An explanation above a field whose answer needs attention or was restored. */
-export function NoticeMessage({ notice }: { notice: DraftNotice | undefined }) {
+/**
+ * An explanation above a field whose answer needs attention or was restored.
+ * Once fixed, the message stays (turning green) instead of disappearing, so
+ * the page never jumps under the user's pointer while they work.
+ */
+export function NoticeMessage({
+  notice,
+  resolved = false,
+}: {
+  notice: DraftNotice | undefined;
+  resolved?: boolean;
+}) {
   if (notice?.kind === 'NEEDS_FIX') {
     return (
-      <Alert color="orange" variant="light" icon={<IconAlertTriangle size={18} />} p="xs" mb={6}>
-        <Text size="sm">{notice.reason}</Text>
+      <Alert
+        color={resolved ? 'teal' : 'orange'}
+        variant="light"
+        icon={resolved ? <IconCircleCheck size={18} /> : <IconAlertTriangle size={18} />}
+        p="xs"
+        mb={6}
+      >
+        <Text size="sm">{resolved ? `Fixed: ${notice.reason}` : notice.reason}</Text>
         {notice.previousDisplay ? (
           <Text size="xs" c="dimmed" mt={2}>
             Your previous answer: <strong>{notice.previousDisplay}</strong>

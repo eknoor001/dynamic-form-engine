@@ -94,6 +94,18 @@ describe('FormRenderer', () => {
     expect(await screen.findByRole('heading', { name: 'Contact' })).toBeInTheDocument();
   });
 
+  it('clears an error as soon as the answer is fixed, without leaving the field', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('This field is required')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Company name/), 'A');
+    await waitFor(() =>
+      expect(screen.queryByText('This field is required')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText(/Company name/)).toHaveFocus();
+  });
+
   it('reports answers (keyed by field id) and the current step for autosave', async () => {
     const { user, onChange } = setup();
     await user.type(screen.getByLabelText(/Company name/), 'Ac');

@@ -2,6 +2,8 @@ import {
   isEmptyValue,
   listFields,
   validateAnswers,
+  validateFieldValue,
+  type FieldDefinition,
   type AnswerValue,
   type Answers,
   type DraftNotice,
@@ -33,10 +35,20 @@ export interface FormRendererProps {
   toolbar?: ReactNode;
 }
 
-/** Notices that the user still has to act on for this value. */
-function isOpenNotice(notice: DraftNotice, value: AnswerValue | undefined): boolean {
+/** Whether the user still has to act on a notice, given the field's current value. */
+function isOpenNotice(
+  notice: DraftNotice,
+  field: FieldDefinition | undefined,
+  value: AnswerValue | undefined,
+): boolean {
   const empty = value === undefined || isEmptyValue(value);
-  if (notice.kind === 'NEEDS_FIX') return true;
+  if (notice.kind === 'NEEDS_FIX') {
+    return (
+      empty ||
+      field === undefined ||
+      validateFieldValue(field, value, { ignoreRequired: true }).length > 0
+    );
+  }
   if (notice.kind === 'NOW_REQUIRED') return empty;
   if (notice.kind === 'NEW_FIELD') return notice.required && empty;
   return false;
@@ -98,6 +110,10 @@ export function FormRenderer({
     return map;
   }, [definition]);
   const noticeByField = useMemo(() => new Map(notices.map((n) => [n.fieldId, n])), [notices]);
+  const fieldById = useMemo(
+    () => new Map(listFields(definition).map((l) => [l.field.id, l.field])),
+    [definition],
+  );
 
   // Report every change for autosave.
   const onChangeRef = useRef(onChange);
@@ -151,7 +167,7 @@ export function FormRenderer({
     if (
       ids.some((id) => {
         const notice = noticeByField.get(id);
-        return notice !== undefined && isOpenNotice(notice, answers[id]);
+        return notice !== undefined && isOpenNotice(notice, fieldById.get(id), answers[id]);
       })
     ) {
       return 'orange';
@@ -208,10 +224,19 @@ export function FormRenderer({
                         field={field}
                         formId={formId}
                         value={rhf.value}
-                        onChange={rhf.onChange}
+                        onChange={(value) => {
+                          rhf.onChange(value);
+                          // A field showing an error is re-checked as the user fixes it, so the
+                          // message clears right away (not only on blur, when the page would jump).
+                          if (fieldState.error) void trigger(field.id);
+                        }}
                         onBlur={rhf.onBlur}
                         error={fieldState.error?.message}
                         notice={noticeByField.get(field.id)}
+                        noticeResolved={(() => {
+                          const notice = noticeByField.get(field.id);
+                          return notice !== undefined && !isOpenNotice(notice, field, rhf.value);
+                        })()}
                       />
                     )}
                   />

@@ -149,7 +149,9 @@ function DraftEditor({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [notices, setNotices] = useState(draft.notices);
+  // Notices from opening the draft stay for the whole visit; fixed ones turn green
+  // rather than disappearing (the server prunes them for the next visit).
+  const notices = draft.notices;
   const [submitting, setSubmitting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const lastSaved = useRef<Answers>(draft.answers);
@@ -161,7 +163,6 @@ function DraftEditor({
     revision: draft.revision,
     onSaved: (saved) => {
       lastSaved.current = saved.answers;
-      setNotices(saved.notices);
     },
     onConflict: (code, unsaved) => void onReload(code, unsaved, lastSaved.current, data),
   });
