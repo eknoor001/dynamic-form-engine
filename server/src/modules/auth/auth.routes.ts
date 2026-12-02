@@ -43,6 +43,9 @@ export function createAuthRouter({ attemptsPerWindow }: AuthRouterOptions): Rout
     limit: attemptsPerWindow,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
+    // Count only failed attempts (wrong password, taken email...): guessing is
+    // what needs slowing down; people signing in successfully never get locked out.
+    skipSuccessfulRequests: true,
     handler: (_req, _res, next) => {
       next(
         new HttpError(

@@ -212,6 +212,17 @@ describe('abuse protection', () => {
     expect(third.body.error.code).toBe('TOO_MANY_REQUESTS');
   });
 
+  it('does not count successful sign-ins towards the limit', async () => {
+    const limited = createApp({ authAttemptsPerWindow: 2 });
+    await request(limited).post('/api/v1/auth/register').send(credentials);
+    for (let i = 0; i < 4; i += 1) {
+      const res = await request(limited)
+        .post('/api/v1/auth/login')
+        .send({ email: credentials.email, password: credentials.password });
+      expect(res.status).toBe(200);
+    }
+  });
+
   it('blocks state-changing requests from other origins', async () => {
     const res = await request(app)
       .post('/api/v1/auth/login')
