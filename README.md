@@ -2,158 +2,99 @@
 
 A versioned, multi-step form engine built with **MongoDB, Express, React and Node.js** (TypeScript throughout).
 
-Forms are data, not code. An admin designs a form as steps → sections → fields and publishes it as a new version. Users always fill in the latest published version, with progress autosaved as a draft. When a form changes, open drafts move to the new version without losing data. Submissions are immutable and always shown with the version they were submitted against.
+Forms are data, not code. An admin designs a form as steps → sections → questions in a drag-and-drop builder and publishes it as a new version. Users always fill in the latest published version, and their progress is autosaved as a draft. When the form changes, their draft moves to the new version without losing anything, and they are shown what changed. Submissions never change and are always shown with the version they were submitted on.
 
-> **Status:** Phase 8 of 9 complete: all features are built and covered by unit, integration, browser end-to-end and accessibility tests. Final documentation polish comes next. Features land phase by phase; see [Roadmap](#roadmap).
-> The design rationale lives in [DESIGN.md](DESIGN.md) (draft; finalised in Phase 9).
+**How it works and why:** see [DESIGN.md](DESIGN.md).
 
-## Tech stack
+## Quick start
 
-| Layer    | Choice                                                                      |
-| -------- | --------------------------------------------------------------------------- |
-| Monorepo | npm workspaces: `shared`, `server`, `client`                                |
-| Frontend | React 19, Vite, React Router, TanStack Query, React Hook Form, Mantine UI   |
-| Backend  | Node.js 22, Express 5, Mongoose, Zod, pino                                  |
-| Database | MongoDB 8 (single-node replica set, needed for transactions)                |
-| Shared   | Form schema types, field registry, validation builder, migration engine     |
-| Testing  | Vitest, Supertest, mongodb-memory-server, React Testing Library, Playwright |
-| Tooling  | TypeScript, ESLint, Prettier, Husky + lint-staged, GitHub Actions, Docker   |
-
-## Repository layout
-
-```
-.
-├─ shared/   # Code used by both client and server (schema types, validation, draft migration)
-├─ server/   # Express REST API  (/api/v1)
-├─ client/   # React single-page app (admin builder + user form renderer)
-├─ docker-compose.yml
-└─ .github/workflows/ci.yml
-```
-
-## Getting started
-
-### Prerequisites
-
-- Node.js **22.12+** (see `.nvmrc`)
-- Docker Desktop (for MongoDB, or for running the whole stack)
-
-### Option A: run everything in Docker
+Requires Docker Desktop.
 
 ```bash
 docker compose up --build
 ```
 
-| Service | URL                                                    |
-| ------- | ------------------------------------------------------ |
-| Web app | http://localhost:3000 (override with `WEB_PORT`)       |
-| API     | http://localhost:4000/api/v1/health                    |
-| MongoDB | mongodb://localhost:27018 (override with `MONGO_PORT`) |
+Then open **http://localhost:3000** and sign in with a demo account:
 
-Data (MongoDB and uploaded files) is kept in Docker volumes between runs. To start again from a clean database with just the demo accounts and the sample form:
+| Role            | Email                  | Password            |
+| --------------- | ---------------------- | ------------------- |
+| Admin           | `admin@example.com`    | `Admin#Demo2026`    |
+| User (supplier) | `supplier@example.com` | `Supplier#Demo2026` |
 
-```bash
-docker compose down -v && docker compose up --build
-```
+These are local demo accounts, created on first start (see `SEED_*` in [`docker-compose.yml`](docker-compose.yml)); anyone can also register a new user account. A sample **Supplier onboarding** form (3 steps, every field type) is published on first start too.
 
-### Option B: local development (hot reload)
+To start again from an empty database: `docker compose down -v && docker compose up --build`.
+
+## Try the assignment scenario (about 5 minutes)
+
+Use two browser windows (for example a normal and a private one): one signed in as the **supplier**, one as the **admin**.
+
+1. **Supplier:** open **Supplier onboarding**. On step 1, answer _Registered company name_ and pick a _Type of company_. Click **Contact** in the progress bar and answer _Business address_, then click **Compliance** and upload a PDF or image. Progress saves automatically ("Saved at …"). Leave the page.
+2. **Admin:** go to **Admin → Supplier onboarding**. In the builder:
+   - rename _Registered company name_ (select it, edit **Question**),
+   - delete _Business address_ (its **⋯** menu → Delete question),
+   - remove the option the supplier picked from _Type of company_ (select it, remove the option),
+   - add a new question with **Add question**, and switch **Required** on,
+   - click **Publish v2**, review the list of changes, and confirm.
+3. **Supplier:** reopen the form. A banner explains that it moved to version 2. The renamed question keeps its answer, the removed question is gone (its answer is kept, hidden), the new required question is marked _New · required_, and the changed choice says _Your previous answer: …_. Fix them, go to **Review**, and submit.
+4. **Admin:** publish another change (for example rename a question again).
+5. **Supplier:** **My submissions** still shows the submission with the labels and options of the version it was submitted on.
+
+## How each requirement is met
+
+| Requirement (from the brief)                                                                        | How                                                                                                             | Proven by                                                           |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Two roles; proper authentication                                                                    | Admin and user roles; scrypt password hashes, JWT access token and rotating refresh token in `httpOnly` cookies | `server/tests/auth.test.ts`, `e2e/tests/auth.spec.ts`               |
+| Users see only their own submissions; only admins change templates                                  | Every user query is scoped to the user; `/admin` routes require the admin role (re-checked on each request)     | `server/tests/user-flow.test.ts`, `server/tests/middleware.test.ts` |
+| Any template rendered as a multi-step form, no static code                                          | The renderer walks the form definition; one component per field type                                            | `client/src/features/renderer`, `e2e/tests/builder.spec.ts`         |
+| Users always fill in the latest published version                                                   | Drafts are moved to the latest version on open; autosave and submit refuse an outdated version                  | `server/tests/user-flow.test.ts`                                    |
+| Progress saved as a draft, continue later                                                           | Debounced autosave with revision checks; the current step is remembered                                         | `client/src/features/fill/useAutosave.test.ts`                      |
+| File upload, only allowed types                                                                     | Type detected from file content (magic bytes) against the question's allowed types; size and count limits       | `server/tests/uploads.test.ts`, `e2e/tests/uploads.spec.ts`         |
+| Admins add, remove and reorder steps, sections, fields; change label, name, type, required, options | Builder with drag-and-drop (mouse, touch, keyboard), item menus and a properties panel                          | `client/src/features/builder`, `e2e/tests/builder.spec.ts`          |
+| Changes saved as a draft, live only when published                                                  | One editable draft per form; publishing creates an immutable numbered version in a transaction                  | `server/tests/admin-forms.test.ts`                                  |
+| Submitted forms never change; shown with their version's labels and options                         | Submissions are pinned to a version; the database layer rejects any change                                      | `server/tests/models.test.ts`, `e2e/tests/scenario.spec.ts`         |
+| Renamed field keeps its value                                                                       | Answers are keyed by a permanent field id, not by name                                                          | `shared/src/migration/migrate-draft.test.ts`                        |
+| Removed field's value hidden, not destroyed                                                         | Moved to `retiredAnswers` with its old definition; restored if the field returns                                | same, plus `server/tests/user-flow.test.ts`                         |
+| New required field must be filled; user is shown what's new                                         | `NEW_FIELD` notice and a change banner; submit validates against the new version                                | same, plus `e2e/tests/scenario.spec.ts`                             |
+| Old value no longer fits after a type or option change: user asked to fix it                        | Converted where possible; otherwise a `NEEDS_FIX` notice showing the previous answer                            | same                                                                |
+
+## Running locally without Docker for the app
+
+Requires Node.js **22.12+** (see `.nvmrc`) and Docker for MongoDB.
 
 ```bash
 npm install
 cp server/.env.example server/.env
-npm run dev:db        # starts MongoDB (replica set) in Docker, on localhost:27018
+npm run dev:db        # MongoDB (replica set) in Docker, on localhost:27018
 npm run dev           # shared (watch) + API on :4000 + web on :5173
 ```
 
-Open http://localhost:5173. Vite proxies `/api` to the API, so the browser sees a single origin, just as it does in production.
+Open http://localhost:5173. Vite proxies `/api` to the API, so the browser sees one origin, as in production.
 
-### Demo accounts
+| Script                   | What it does                                          |
+| ------------------------ | ----------------------------------------------------- |
+| `npm run dev`            | Watch-build `shared`, run the API and web dev servers |
+| `npm run dev:db`         | Start MongoDB in Docker                               |
+| `npm run build`          | Production build of all packages                      |
+| `npm test`               | Unit and integration tests                            |
+| `npm run test:e2e`       | Browser tests against the running stack (see below)   |
+| `npm run typecheck`      | Type-check all packages                               |
+| `npm run lint`           | ESLint                                                |
+| `npm run format`         | Prettier                                              |
+| `npm run seed -w server` | Create the demo accounts and sample form (if missing) |
 
-With `SEED_ON_START=true` (the default in Docker Compose and in `server/.env.example`), the API creates an **admin** and a **normal user** account on startup if they don't exist yet. Their emails and passwords are the `SEED_*` values in [`server/.env.example`](server/.env.example) and [`docker-compose.yml`](docker-compose.yml). They are demo values for local use only. Anyone can also register a new normal-user account.
+Ports used by Docker Compose: web app `3000` (`WEB_PORT`), API `4000`, MongoDB `27018` (`MONGO_PORT`). The API and MongoDB are published on `127.0.0.1` only.
 
-If the database has no forms yet, it also creates and publishes a sample **Supplier onboarding** form (3 steps, every field type) as version 1.
+## Repository layout
 
-## Using the app
+```
+shared/   Form definition types, field-type registry, validation, draft migration (used by both sides)
+server/   Express REST API (/api/v1) with Mongoose models
+client/   React app: sign-in, form filling, submissions, admin form builder
+e2e/      Playwright browser and accessibility tests
+```
 
-- **As a user** (any account): **Forms** lists the published forms with your progress on each. A form is a step-by-step wizard that saves as you type; if the form changed since your last visit, a banner explains what changed and affected questions are highlighted. **My submissions** shows what you sent, exactly as it was.
-- **As an admin**: **Admin** lists the form templates. Open one to use the builder:
-  - Add, remove and reorder steps, sections and questions by dragging the ⠿ handle (mouse, touch, or keyboard: focus the handle, Space, arrow keys, Space) or with each item's **⋯** menu, which can also move items between sections and steps and duplicate questions.
-  - Select any item to edit it on the right: label, name, type, required, help text, options, length/number rules and allowed file types.
-  - Changes are saved automatically as a draft (with undo/redo). Problems that would block publishing are listed at the top and outlined in the tree.
-  - **Preview** shows the draft as users will see it. **Publish** shows what changes for users and creates the next version. **Discard changes** goes back to the live version.
-  - The **Versions** tab lists every published version; the **Submissions** tab lists who submitted what.
-
-## API
-
-All endpoints are under `/api/v1` and return JSON. Errors look like `{ "error": { "code", "message", "details?" } }`.
-
-| Method | Path             | Access        | Purpose                                             |
-| ------ | ---------------- | ------------- | --------------------------------------------------- |
-| GET    | `/health`        | public        | API and database status                             |
-| POST   | `/auth/register` | public        | Create a normal-user account and sign in            |
-| POST   | `/auth/login`    | public        | Sign in; sets `httpOnly` access and refresh cookies |
-| POST   | `/auth/refresh`  | refresh token | Rotate the refresh token and get a new access token |
-| POST   | `/auth/logout`   | any           | End the session and clear cookies                   |
-| GET    | `/auth/me`       | signed in     | The current user                                    |
-
-**Admin: form templates** (admin role required; `:id` is the form id)
-
-| Method | Path                                | Purpose                                                         |
-| ------ | ----------------------------------- | --------------------------------------------------------------- |
-| GET    | `/admin/forms`                      | List forms (`?includeArchived=true` to include archived ones)   |
-| POST   | `/admin/forms`                      | Create a form (`title`, `description`) with an empty draft      |
-| GET    | `/admin/forms/:id`                  | Form, its draft, and its published version history              |
-| PATCH  | `/admin/forms/:id`                  | Change title or description                                     |
-| POST   | `/admin/forms/:id/archive`          | Hide the form from users (`/unarchive` to undo)                 |
-| GET    | `/admin/forms/:id/draft`            | The working draft                                               |
-| PUT    | `/admin/forms/:id/draft`            | Save the whole tree: `{ definition, revision }`                 |
-| POST   | `/admin/forms/:id/draft/discard`    | Reset the draft to the latest published version: `{ revision }` |
-| POST   | `/admin/forms/:id/publish`          | Publish the draft as the next version: `{ revision }`           |
-| GET    | `/admin/forms/:id/versions`         | Published versions, newest first                                |
-| GET    | `/admin/forms/:id/versions/:number` | One published version, in full                                  |
-| GET    | `/admin/forms/:id/submissions`      | All submissions of the form, with who submitted them            |
-
-`revision` is the draft's optimistic-lock counter: a save or publish based on an outdated revision gets `409 REVISION_CONFLICT`. Publishing an incomplete form gets `422 NOT_PUBLISHABLE` with a list of problems; publishing without changes gets `409 NOTHING_TO_PUBLISH`.
-
-**Filling in forms** (any signed-in user; `:id` is the form id)
-
-| Method | Path                | Purpose                                                                                   |
-| ------ | ------------------- | ----------------------------------------------------------------------------------------- |
-| GET    | `/forms`            | Published forms, with the user's draft status and submission count                        |
-| GET    | `/forms/:id`        | The form's latest published version                                                       |
-| GET    | `/forms/:id/draft`  | Open (or start) the user's draft; migrates it to the latest version and says what changed |
-| PUT    | `/forms/:id/draft`  | Autosave: `{ answers, currentStepId, versionId, revision }`                               |
-| DELETE | `/forms/:id/draft`  | Start over                                                                                |
-| POST   | `/forms/:id/submit` | Submit the draft: `{ versionId, revision }`                                               |
-| GET    | `/submissions`      | The user's own submissions                                                                |
-| GET    | `/submissions/:id`  | One submission with the exact version it was submitted on (own only; admins: any)         |
-
-Autosave gets `409 FORM_UPDATED` when a newer version was published (reopen the draft to migrate it) and `409 REVISION_CONFLICT` when another window saved in between. Submitting an incomplete form gets `422 INCOMPLETE` with an error per field.
-
-**Files**
-
-| Method | Path           | Purpose                                                                             |
-| ------ | -------------- | ----------------------------------------------------------------------------------- |
-| POST   | `/uploads`     | Multipart `file`, `formId`, `fieldId`; returns `{ uploadId, name, size, mimeType }` |
-| GET    | `/uploads/:id` | Download (owner or admin)                                                           |
-| DELETE | `/uploads/:id` | Delete a file that is not part of a submission yet                                  |
-
-A file's type is detected from its content, not its name, and must be one the field allows (`415` otherwise); the field's size limit applies (`413`). Put `{ uploadId }` items in the file question's answer to attach them to the draft. Uploads that no draft or submission uses are deleted after `UPLOAD_TEMP_TTL_HOURS`.
-
-## Scripts (run from the repo root)
-
-| Script                   | What it does                                        |
-| ------------------------ | --------------------------------------------------- |
-| `npm run dev`            | Watch-build `shared`, run API and web dev servers   |
-| `npm run dev:db`         | Start MongoDB in Docker                             |
-| `npm run build`          | Production build of all packages                    |
-| `npm test`               | Run all unit and integration tests                  |
-| `npm run typecheck`      | Type-check all packages                             |
-| `npm run lint`           | ESLint                                              |
-| `npm run format`         | Prettier (write)                                    |
-| `npm run seed -w server` | Create the demo accounts (if missing)               |
-| `npm run test:e2e`       | Browser tests against the running stack (see below) |
-
-A pre-commit hook runs ESLint and Prettier on staged files.
+**Stack:** React 19, Vite, React Router, TanStack Query, React Hook Form, Mantine UI, dnd-kit · Node.js 22, Express 5, Mongoose, Zod, pino · MongoDB 8 (single-node replica set, for transactions) · Vitest, Supertest, mongodb-memory-server, React Testing Library, Playwright, axe · npm workspaces, ESLint, Prettier, Husky, GitHub Actions, Docker.
 
 ## Testing
 
@@ -164,9 +105,9 @@ A pre-commit hook runs ESLint and Prettier on staged files.
 | End-to-end    | `e2e/` (Playwright)                                  | The assignment scenario, the builder, uploads and accounts in a real browser, on desktop and phone sizes |
 | Accessibility | `e2e/tests/accessibility.spec.ts` (axe)              | No serious or critical WCAG 2.1 AA issues on any main screen, in light and dark mode                     |
 
-Server tests use [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server); the first run downloads a MongoDB binary (about 800 MB) and caches it.
+The first server test run downloads a MongoDB binary (about 800 MB) for [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) and caches it.
 
-The end-to-end tests run against a running stack (by default the Docker one on http://localhost:3000; set `E2E_BASE_URL` for another) and sign in as the demo admin. They create their own uniquely named forms and users and archive their forms afterwards.
+The end-to-end tests run against a running stack (the Docker one on http://localhost:3000 by default; set `E2E_BASE_URL` for another), sign in as the demo admin, and archive the forms they create:
 
 ```bash
 docker compose up -d --build
@@ -174,23 +115,63 @@ npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-CI runs format check, lint, typecheck, unit and integration tests and the build on every push and pull request, then starts the Docker stack and runs the end-to-end tests.
+CI (GitHub Actions) runs the format check, lint, typecheck, unit and integration tests and the build on every push, then starts the Docker stack and runs the end-to-end tests.
+
+## API
+
+All endpoints are under `/api/v1` and return JSON. Errors look like `{ "error": { "code", "message", "details?" } }`.
+
+**Accounts**
+
+| Method | Path             | Purpose                                             |
+| ------ | ---------------- | --------------------------------------------------- |
+| GET    | `/health`        | API and database status                             |
+| POST   | `/auth/register` | Create a user account and sign in                   |
+| POST   | `/auth/login`    | Sign in; sets `httpOnly` access and refresh cookies |
+| POST   | `/auth/refresh`  | Rotate the refresh token, get a new access token    |
+| POST   | `/auth/logout`   | End the session                                     |
+| GET    | `/auth/me`       | The signed-in user                                  |
+
+**Admin: form templates** (admin role; `:id` is the form id)
+
+| Method | Path                                | Purpose                                                         |
+| ------ | ----------------------------------- | --------------------------------------------------------------- |
+| GET    | `/admin/forms`                      | List forms (`?includeArchived=true` to include archived ones)   |
+| POST   | `/admin/forms`                      | Create a form (`title`, `description`) with an empty draft      |
+| GET    | `/admin/forms/:id`                  | Form, its draft and its published versions                      |
+| PATCH  | `/admin/forms/:id`                  | Change title or description                                     |
+| POST   | `/admin/forms/:id/archive`          | Hide the form from users (`/unarchive` to undo)                 |
+| GET    | `/admin/forms/:id/draft`            | The working draft                                               |
+| PUT    | `/admin/forms/:id/draft`            | Save the whole tree: `{ definition, revision }`                 |
+| POST   | `/admin/forms/:id/draft/discard`    | Reset the draft to the latest published version: `{ revision }` |
+| POST   | `/admin/forms/:id/publish`          | Publish the draft as the next version: `{ revision }`           |
+| GET    | `/admin/forms/:id/versions`         | Published versions, newest first                                |
+| GET    | `/admin/forms/:id/versions/:number` | One published version, in full                                  |
+| GET    | `/admin/forms/:id/submissions`      | All submissions of the form                                     |
+
+A save or publish based on an outdated `revision` gets `409 REVISION_CONFLICT`; publishing an incomplete form gets `422 NOT_PUBLISHABLE` with the problems; publishing with no changes gets `409 NOTHING_TO_PUBLISH`.
+
+**Filling in forms** (any signed-in user)
+
+| Method | Path                | Purpose                                                                             |
+| ------ | ------------------- | ----------------------------------------------------------------------------------- |
+| GET    | `/forms`            | Published forms, with the user's draft status and submission count                  |
+| GET    | `/forms/:id`        | The latest published version of a form                                              |
+| GET    | `/forms/:id/draft`  | Open (or start) the draft; moves it to the latest version and says what changed     |
+| PUT    | `/forms/:id/draft`  | Autosave: `{ answers, currentStepId, versionId, revision }`                         |
+| DELETE | `/forms/:id/draft`  | Start over                                                                          |
+| POST   | `/forms/:id/submit` | Submit: `{ versionId, revision }`                                                   |
+| GET    | `/submissions`      | The user's own submissions                                                          |
+| GET    | `/submissions/:id`  | One submission with its exact version (own only; admins: any)                       |
+| POST   | `/uploads`          | Multipart `file`, `formId`, `fieldId`; returns `{ uploadId, name, size, mimeType }` |
+| GET    | `/uploads/:id`      | Download (owner or admin)                                                           |
+| DELETE | `/uploads/:id`      | Delete a file not yet part of a submission                                          |
+
+Autosave gets `409 FORM_UPDATED` when a newer version was published (reopen the draft to move it) and `409 REVISION_CONFLICT` when another window saved in between. Submitting an incomplete form gets `422 INCOMPLETE` with an error per question. Uploads of a type the question does not allow get `415`, too large `413`.
 
 ## Security notes
 
-- Passwords are hashed with scrypt; sessions use short-lived JWT access tokens and rotating refresh tokens in `httpOnly`, `SameSite=Strict` cookies.
-- Login and registration are rate-limited (failed attempts only); uploads are limited per account and checked by content type and size.
+- Passwords are hashed with scrypt. Refresh tokens rotate, only their hashes are stored, and reusing an old one ends the session.
+- Failed sign-ins are rate-limited; uploads are limited per account.
 - The web app is served with a strict Content Security Policy and other security headers; the API uses helmet and rejects cross-site state-changing requests.
-- Docker Compose publishes MongoDB and the API on `127.0.0.1` only. The settings in `docker-compose.yml` are for local use: for a real deployment set a random `JWT_SECRET`, serve over HTTPS with `COOKIE_SECURE=true`, and turn off the demo accounts.
-
-## Roadmap
-
-1. ✅ Project setup and architecture
-2. ✅ Shared core: form schema, field registry, validation builder, draft migration engine
-3. ✅ Backend foundation: models, authentication, roles, seed data
-4. ✅ Template APIs: admin draft editing, transactional publish, version history
-5. ✅ User APIs: drafts with migration and autosave, submissions, file uploads
-6. ✅ Frontend: user form renderer and submissions
-7. ✅ Frontend: admin form builder
-8. ✅ End-to-end testing and hardening
-9. Final DESIGN.md and README
+- `docker-compose.yml` is set up for local use. For a real deployment, set a random `JWT_SECRET`, serve over HTTPS with `COOKIE_SECURE=true`, and turn off the demo accounts (`SEED_ON_START=false`).
