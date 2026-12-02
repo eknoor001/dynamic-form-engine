@@ -7,7 +7,7 @@ import { setSessionExpiredHandler } from '../api/http';
 import { ME_KEY } from '../features/auth/useAuth';
 import { createQueryClient } from '../lib/query-client';
 import { createAppRouter } from './router';
-import { theme } from './theme';
+import { cssVariablesResolver, theme } from './theme';
 
 export function App() {
   const [queryClient] = useState(createQueryClient);
@@ -20,7 +20,11 @@ export function App() {
   }, [queryClient]);
 
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    <MantineProvider
+      theme={theme}
+      cssVariablesResolver={cssVariablesResolver}
+      defaultColorScheme="auto"
+    >
       <Notifications position="top-right" />
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />

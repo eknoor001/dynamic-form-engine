@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
   UnstyledButton,
+  VisuallyHidden,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconClipboardList, IconFileCheck, IconLogout, IconSettings } from '@tabler/icons-react';
@@ -21,15 +22,6 @@ const NAV = [
   { to: '/submissions', label: 'My submissions', icon: IconFileCheck, adminOnly: false },
   { to: '/admin', label: 'Admin', icon: IconSettings, adminOnly: true },
 ];
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
-}
 
 /** Header with navigation and the user menu; pages render below it. */
 export function AppLayout() {
@@ -81,11 +73,10 @@ export function AppLayout() {
             {user && (
               <Menu position="bottom-end" withinPortal>
                 <Menu.Target>
-                  <UnstyledButton aria-label="Account menu">
+                  <UnstyledButton>
                     <Group gap="xs" wrap="nowrap">
-                      <Avatar color="indigo" radius="xl" size="sm">
-                        {initials(user.name)}
-                      </Avatar>
+                      <VisuallyHidden>Account menu for</VisuallyHidden>
+                      <Avatar color="indigo" radius="xl" size="sm" aria-hidden />
                       <Text size="sm" visibleFrom="xs">
                         {user.name}
                       </Text>
